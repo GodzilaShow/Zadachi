@@ -123,6 +123,7 @@ body.ready .in{animation:fadeUp .8s var(--io) forwards;animation-delay:calc(var(
 .under svg{width:24px;height:24px;stroke:#fff;stroke-width:2.4;fill:none;transition:transform .3s var(--spring)}
 .under .l,.under .r{opacity:0;transition:opacity .2s}
 .card{position:relative;display:flex;gap:13px;padding:15px 16px;background:var(--card);border:1px solid var(--line);border-radius:18px;touch-action:pan-y;will-change:transform;transition:transform .45s var(--spring),background .3s}
+.card{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .card.pressed{transform:scale(.985)}
 .check{flex:none;width:24px;height:24px;margin-top:1px;border-radius:50%;border:1.6px solid var(--sub);display:grid;place-items:center;transition:all .35s var(--spring);position:relative}
 .check svg{width:13px;height:13px;stroke:var(--onink);stroke-width:3.2;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .35s .1s var(--ease)}
@@ -746,18 +747,25 @@ list.addEventListener('click',e=>{
   const chk=e.target.closest('.check');const item=e.target.closest('.item');if(!item)return;
   if(chk){e.stopPropagation();toggleDone(item.dataset.id,chk);return}
 });
-let sw=null;
+let sw=null,noTapUntil=0;
+function openFromCard(id){if(Date.now()<noTapUntil||$('#sheet').classList.contains('show'))return;noTapUntil=Date.now()+500;openSheet(id)}
 list.addEventListener('pointerdown',e=>{
   const card=e.target.closest('.card');if(!card||e.target.closest('.check'))return;
-  sw={card,item:card.parentElement,x0:e.clientX,y0:e.clientY,dx:0,mode:null,id:card.parentElement.dataset.id,t:Date.now()};
+  const id=card.parentElement.dataset.id;
+  sw={card,item:card.parentElement,x0:e.clientX,y0:e.clientY,dx:0,mode:null,id};
   card.classList.add('pressed');
+  /* долгое нажатие — открыть */
+  sw.lp=setTimeout(()=>{if(sw&&!sw.mode&&sw.id===id){sw.mode='lp';card.classList.remove('pressed');buzz(18);openFromCard(id)}},420);
 });
 list.addEventListener('pointermove',e=>{
-  if(!sw)return;const dx=e.clientX-sw.x0,dy=e.clientY-sw.y0;
-  if(!sw.mode){if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy))sw.mode='h';else if(Math.abs(dy)>8){sw.mode='v';sw.card.classList.remove('pressed')}}
+  if(!sw||sw.mode==='lp')return;const dx=e.clientX-sw.x0,dy=e.clientY-sw.y0;
+  if(!sw.mode){
+    if(Math.abs(dx)>16&&Math.abs(dx)>Math.abs(dy)*1.4){sw.mode='h';clearTimeout(sw.lp)}
+    else if(Math.abs(dy)>12){sw.mode='v';clearTimeout(sw.lp);sw.card.classList.remove('pressed')}
+  }
   if(sw.mode!=='h')return;
   sw.card.classList.remove('pressed');sw.card.style.transition='none';
-  const r=dx>0?dx:dx; const damp=Math.sign(r)*Math.min(Math.abs(r),Math.abs(r)*.6+50);
+  const damp=Math.sign(dx)*Math.min(Math.abs(dx),Math.abs(dx)*.6+50);
   sw.dx=dx;sw.card.style.transform=`translateX(${damp}px)`;
   const under=sw.item.querySelector('.under'),done=sw.item.querySelector('.card').classList.contains('done');
   const past=Math.abs(dx)>90;
@@ -767,17 +775,21 @@ list.addEventListener('pointermove',e=>{
   if(past&&!sw.hap){buzz(10);sw.hap=true}if(!past)sw.hap=false;
 });
 function endSwipe(e){
-  if(!sw)return;const {card,item,dx,mode,id,t}=sw;sw=null;
+  if(!sw)return;const {card,dx,mode,id}=sw;clearTimeout(sw.lp);sw=null;
   card.classList.remove('pressed');card.style.transition='';
-  if(mode==='h'&&Math.abs(dx)>90){
-    if(dx<0){card.style.transform='translateX(-110%)';setTimeout(()=>removeTask(id),180)}
-    else{card.style.transform='translateX(0)';const chk=card.querySelector('.check');setTimeout(()=>toggleDone(id,chk),150)}
-  }else{
-    card.style.transform='';
-    if(!mode&&e.type==='pointerup'&&Date.now()-t<500)openSheet(id);
-  }
+  if(mode==='h'){
+    noTapUntil=Date.now()+400;
+    if(Math.abs(dx)>90){
+      if(dx<0){card.style.transform='translateX(-110%)';setTimeout(()=>removeTask(id),180)}
+      else{card.style.transform='translateX(0)';const chk=card.querySelector('.check');setTimeout(()=>toggleDone(id,chk),150)}
+    }else card.style.transform='';
+  }else card.style.transform='';
 }
 list.addEventListener('pointerup',endSwipe);list.addEventListener('pointercancel',endSwipe);
+/* обычное и двойное нажатие — через click, его браузер распознаёт надёжно */
+list.addEventListener('click',e=>{const card=e.target.closest('.card');if(!card||e.target.closest('.check'))return;openFromCard(card.parentElement.dataset.id)});
+list.addEventListener('dblclick',e=>{const card=e.target.closest('.card');if(!card||e.target.closest('.check'))return;openFromCard(card.parentElement.dataset.id)});
+list.addEventListener('contextmenu',e=>{if(e.target.closest('.card'))e.preventDefault()});
 
 /* sheet */
 let F=null,editId=null;
