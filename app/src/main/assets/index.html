@@ -579,7 +579,7 @@ function header(){
   $('#dmon').textContent=now.toLocaleDateString('ru-RU',{day:'numeric',month:'long'}).replace(/^\d+\s*/,'');
   $('#dday').textContent=now.toLocaleDateString('ru-RU',{weekday:'long'});
   const t=TODAY();
-  const tt=S.tasks.filter(x=>x.due===t||(x.done&&x.doneAt===t)||(!x.done&&x.due&&x.due<t));
+  const tt=S.tasks.filter(x=>x.due===t||(x.done&&x.doneAt===t)||(!x.done&&(!x.due||x.due<t)));
   const d=tt.filter(x=>x.done).length, n=tt.length;
   $('#pdone').textContent=d;$('#ptotal').textContent=n;
   if(document.body.classList.contains('ready'))$('#pbar').style.width=(n?d/n*100:0)+'%';
@@ -589,7 +589,7 @@ function header(){
 function segUI(){
   const btns=[...document.querySelectorAll('#seg button')];
   const t=TODAY();
-  const counts={today:S.tasks.filter(x=>!x.done&&x.due&&x.due<=t).length,soon:S.tasks.filter(x=>!x.done&&x.due>t).length,all:S.tasks.filter(x=>!x.done).length,done:0};
+  const counts={today:S.tasks.filter(x=>!x.done&&(!x.due||x.due<=t)).length,soon:S.tasks.filter(x=>!x.done&&x.due>t).length,all:S.tasks.filter(x=>!x.done).length,done:0};
   btns.forEach(b=>{b.classList.toggle('on',b.dataset.t===S.tab);const c=counts[b.dataset.t];b.dataset.n=b.dataset.n||b.textContent.trim();b.innerHTML=b.dataset.n+(c?'<span class="cnt">'+c+'</span>':'')});
   const on=btns.find(b=>b.dataset.t===S.tab);
   const pill=$('#pill');pill.style.width=on.offsetWidth+'px';pill.style.transform='translateX('+on.offsetLeft+'px)';
@@ -631,7 +631,7 @@ function filtered(){
   let a=S.tasks.filter(x=>{
     if(S.list!=='all'&&x.list!==S.list)return false;
     if(S.q&&!(x.title+' '+x.note+' '+x.subs.map(s=>s.t).join(' ')).toLowerCase().includes(S.q))return false;
-    if(S.tab==='today')return !x.done&&x.due&&x.due<=t;
+    if(S.tab==='today')return !x.done&&(!x.due||x.due<=t);
     if(S.tab==='soon')return !x.done&&x.due>t;
     if(S.tab==='all')return !x.done;
     return x.done;
@@ -649,7 +649,7 @@ function groups(a){
   push('Сегодня',a.filter(x=>x.due===t));
   push('Завтра',a.filter(x=>x.due===tm));
   push('Позже',a.filter(x=>x.due>tm));
-  push('Без даты',a.filter(x=>!x.due));
+  push('Общие',a.filter(x=>!x.due));
   return g;
 }
 function cardHTML(x,i,anim){
