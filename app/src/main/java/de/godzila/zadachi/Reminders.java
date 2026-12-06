@@ -64,6 +64,10 @@ public class Reminders {
         }
     }
 
+    public static void scheduleOne(Context c, String id, long when, String title, String body) {
+        schedule(c, (AlarmManager) c.getSystemService(Context.ALARM_SERVICE), id, when, title, body);
+    }
+
     public static void restore(Context c) {
         sync(c, prefs(c).getString("json", "[]"));
     }

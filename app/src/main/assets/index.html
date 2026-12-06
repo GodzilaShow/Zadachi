@@ -185,6 +185,17 @@ body.ready .fab{animation:fabIn .7s .45s var(--spring) forwards}
 .opt i{width:7px;height:7px;border-radius:50%;background:var(--c)}
 .opt input{position:absolute;inset:0;opacity:0;width:100%}
 .row2{display:flex;gap:8px;margin-top:8px}
+.nbox{padding:14px 16px}
+.nrow{display:flex;align-items:center;gap:12px}
+.ndot{width:10px;height:10px;border-radius:50%;background:var(--sub);flex:none;box-shadow:0 0 0 4px var(--card2)}
+.ndot.ok{background:#3FAE6A}.ndot.bad{background:var(--red)}
+.ntxt{flex:1;display:flex;flex-direction:column;gap:2px}.ntxt b{font-size:15px;font-weight:600}.ntxt small{font-size:12.5px;color:var(--sub)}
+.nbtn{padding:8px 14px;border-radius:999px;background:var(--ink);color:var(--onink);font-weight:600;font-size:14px}
+.nbtns{display:flex;gap:8px;margin-top:12px}
+.nbtn2{flex:1;padding:11px 8px;border-radius:12px;border:1px solid var(--line);font-weight:600;font-size:14px;transition:transform .3s var(--spring)}
+.nbtn2:active,.nbtn:active{transform:scale(.95)}
+.nhint{font-size:12.5px;color:var(--sub);line-height:1.45;margin-top:10px}
+.nhint button{color:var(--accent);font-weight:600;font-size:12.5px}
 .pinrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
 .pinrow .pinico{width:34px;height:34px;border-radius:10px;background:var(--card2);display:grid;place-items:center;flex:none;transition:all .3s var(--spring)}
 .pinrow .pinico svg{width:18px;height:18px}
@@ -277,8 +288,17 @@ body.ready .fab{animation:fabIn .7s .45s var(--spring) forwards}
 
 <section class="sheet" id="tsheet">
   <div class="grab"></div>
-  <div class="shead"><span style="width:58px"></span><h4>Тема</h4><button class="txt" id="tclose">Готово</button></div>
+  <div class="shead"><span style="width:58px"></span><h4>Настройки</h4><button class="txt" id="tclose">Готово</button></div>
+  <div class="lbl" style="margin-left:4px">Тема</div>
   <div class="tgrid" id="tgrid"></div>
+  <div id="nset" style="display:none">
+    <div class="lbl" style="margin:14px 0 10px 4px">Уведомления</div>
+    <div class="box nbox">
+      <div class="nrow"><span class="ndot" id="ndot"></span><span class="ntxt"><b id="nstat">…</b><small id="nsub"></small></span><button class="nbtn" id="non">Включить</button></div>
+      <div class="nbtns"><button class="nbtn2" id="ntest">Проверить сейчас</button><button class="nbtn2" id="ntest2">Через 1 минуту</button></div>
+      <div class="nhint" id="nhint"></div>
+    </div>
+  </div>
 </section>
 <div class="toast" id="toast"><span id="toasttxt"></span><button id="undo">Отменить</button></div>
 
@@ -323,7 +343,7 @@ function pullNativeDone(){
     ids.forEach(id=>{const x=S.tasks.find(t=>t.id===id);if(x&&!x.done){x.done=true;x.doneAt=TODAY();x.doneTs=Date.now();x.pinned=false}});
     save();render()}catch(e){}
 }
-window.onNativeResume=()=>{pullNativeDone();syncPins()};
+window.onNativeResume=()=>{pullNativeDone();syncPins();syncReminders();if($('#tsheet').classList.contains('show'))notifUI()};
 function syncReminders(){
   try{if(!window.Android||!Android.syncReminders)return;const now=Date.now();
     const list=S.tasks.filter(x=>!x.done).map(x=>({id:x.id,when:remWhen(x),title:x.title,body:x.note?x.note.split('\n')[0]:'Пора: '+x.time})).filter(r=>r.when>now);
@@ -587,7 +607,21 @@ function themeGrid(){
     <div class="mini" style="background:${t.card}"><div class="row"><span class="cb" style="border-color:${t.ink}"></span><i style="width:60%;background:${t.dark?'rgba(255,255,255,.7)':'rgba(0,0,0,.7)'}"></i></div><div class="row"><span class="cb" style="border-color:${t.ink};background:${t.ink}"></span><i style="width:40%;background:${t.accent}"></i></div></div>
     <b>${t.name}</b><small>${t.fx}</small></button>`).join('');
 }
-function openThemes(){themeGrid();$('#backdrop').classList.add('show');$('#tsheet').classList.add('show');buzz(6)}
+function notifUI(){
+  if(!window.Android||!Android.notifState){$('#nset').style.display='none';return}
+  $('#nset').style.display='block';let st={};try{st=JSON.parse(Android.notifState())}catch(e){}
+  $('#ndot').className='ndot '+(st.on?'ok':'bad');
+  $('#nstat').textContent=st.on?'Уведомления включены':'Уведомления выключены';
+  $('#nsub').textContent=st.on?(st.exact?'Напоминания приходят точно по времени':'Напоминания могут опаздывать на несколько минут'):'Напоминания и закреплённые задачи не появятся';
+  $('#non').style.display=st.on?'none':'block';
+  const mk=(st.maker||'').toLowerCase();
+  $('#nhint').innerHTML=(/xiaomi|redmi|poco|huawei|honor|oppo|vivo|realme|oneplus/.test(mk)?'На '+esc(st.maker)+' напоминания при закрытом приложении часто блокируются. Включи <b>Автозапуск</b> и поставь <b>Без ограничений</b> в разделе «Батарея». ':'Если напоминание не пришло при закрытом приложении, разреши работу в фоне. ')+'<button id="napp">Открыть настройки приложения</button>';
+}
+$('#non').onclick=()=>{try{Android.enableNotif()}catch(e){}};
+$('#ntest').onclick=()=>{try{Android.testNow();buzz(10);showToast('Отправил тестовое уведомление',null)}catch(e){}};
+$('#ntest2').onclick=()=>{try{Android.testLater();buzz(10);showToast('Придёт через минуту — можешь закрыть приложение',null)}catch(e){}};
+$('#nset').addEventListener('click',e=>{if(e.target.id==='napp'){try{Android.openAppSettings()}catch(e){}}});
+function openThemes(){notifUI();themeGrid();$('#backdrop').classList.add('show');$('#tsheet').classList.add('show');buzz(6)}
 function closeThemes(){$('#tsheet').classList.remove('show');if(!$('#sheet').classList.contains('show'))$('#backdrop').classList.remove('show')}
 $('#theme').onclick=openThemes;
 $('#tclose').onclick=closeThemes;
@@ -759,7 +793,7 @@ function removeTask(id){
 }
 let toastT,undoFn;
 function showToast(txt,undo){
-  clearTimeout(toastT);$('#toasttxt').textContent=txt;undoFn=undo;$('#toast').classList.add('show');
+  clearTimeout(toastT);$('#toasttxt').textContent=txt;undoFn=undo;$('#undo').style.display=undo?'':'none';$('#toast').classList.add('show');
   toastT=setTimeout(()=>$('#toast').classList.remove('show'),3200);
 }
 $('#undo').onclick=()=>{$('#toast').classList.remove('show');if(undoFn){undoFn();undoFn=null;buzz(8)}};

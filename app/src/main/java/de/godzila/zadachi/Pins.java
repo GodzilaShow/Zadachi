@@ -63,7 +63,6 @@ public class Pins {
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
                 .setSortKey(String.format("%03d", order))
-                .setGroup("pinned_tasks")
                 .setContentIntent(openPi)
                 .addAction(new Notification.Action.Builder(Icon.createWithResource(c, R.drawable.ic_notif), "✓ Готово", donePi).build());
         if (text != null && !text.isEmpty()) b.setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text));
