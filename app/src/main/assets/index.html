@@ -185,6 +185,17 @@ body.ready .fab{animation:fabIn .7s .45s var(--spring) forwards}
 .opt i{width:7px;height:7px;border-radius:50%;background:var(--c)}
 .opt input{position:absolute;inset:0;opacity:0;width:100%}
 .row2{display:flex;gap:8px;margin-top:8px}
+.pinrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
+.pinrow .pinico{width:34px;height:34px;border-radius:10px;background:var(--card2);display:grid;place-items:center;flex:none;transition:all .3s var(--spring)}
+.pinrow .pinico svg{width:18px;height:18px}
+.pinrow .pintxt{flex:1;display:flex;flex-direction:column;gap:2px}
+.pinrow .pintxt b{font-size:15px;font-weight:600}
+.pinrow .pintxt small{font-size:12.5px;color:var(--sub)}
+.pinrow .sw{width:46px;height:28px;border-radius:14px;background:var(--card2);position:relative;flex:none;transition:background .3s}
+.pinrow .sw i{position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.2);transition:transform .4s var(--spring)}
+.pinrow.on .sw{background:var(--accent)}
+.pinrow.on .sw i{transform:translateX(18px)}
+.pinrow.on .pinico{background:var(--accent);color:#fff;transform:rotate(-20deg)}
 .sub{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);animation:fadeUp .35s var(--ease) both}
 .sub:last-of-type{border-bottom:0}
 .sub .sc{width:20px;height:20px;border-radius:50%;border:1.6px solid var(--sub);flex:none;display:grid;place-items:center;transition:all .3s var(--spring)}
@@ -258,6 +269,7 @@ body.ready .fab{animation:fabIn .7s .45s var(--spring) forwards}
   </div>
   <div class="box"><div class="lbl">Список</div><div class="opts" id="f-list"></div></div>
   <div class="box"><div class="lbl">Приоритет</div><div class="opts" id="f-prio"></div></div>
+  <button class="box pinrow" id="f-pin"><span class="pinico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 15v6"/></svg></span><span class="pintxt"><b>Закрепить в уведомлениях</b><small>Задача будет висеть в шторке, пока не выполнишь</small></span><span class="sw"><i></i></span></button>
   <div class="box"><div class="lbl">Подзадачи</div><div id="f-subs"></div><button class="addsub" id="addsub"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Добавить пункт</button></div>
   <button class="save" id="save">Сохранить</button>
   <button class="del" id="del">Удалить задачу</button>
@@ -297,8 +309,21 @@ function load(){
     {id:uid(),title:'Подготовить презентацию',note:'Для встречи с командой',list:'work',due:addDays(1),time:'10:00',prio:2,subs:[],done:false,created:Date.now()}
   ];
 }
-function save(){try{localStorage.setItem('zadachi.v1',JSON.stringify({tasks:S.tasks,theme:S.theme}))}catch(e){}syncReminders()}
+function save(){try{localStorage.setItem('zadachi.v1',JSON.stringify({tasks:S.tasks,theme:S.theme}))}catch(e){}syncReminders();syncPins()}
 function remWhen(x){if(!x.due||!x.time)return 0;const [y,m,d]=x.due.split('-').map(Number),[hh,mm]=x.time.split(':').map(Number);return new Date(y,m-1,d,hh,mm).getTime()}
+function syncPins(){
+  try{if(!window.Android||!Android.syncPins)return;
+    const list=S.tasks.filter(x=>x.pinned&&!x.done).map(x=>{const dl=dueLabel(x);const ds=x.subs.filter(s=>s.d).length;
+      const parts=[];if(dl)parts.push(dl.txt);if(x.subs.length)parts.push('✓ '+ds+'/'+x.subs.length);if(x.note)parts.push(x.note.split('\n')[0]);
+      return {id:x.id,title:x.title,text:parts.join(' · ')}});
+    Android.syncPins(JSON.stringify(list))}catch(e){}
+}
+function pullNativeDone(){
+  try{if(!window.Android||!Android.takeDone)return;const ids=JSON.parse(Android.takeDone()||'[]');if(!ids.length)return;
+    ids.forEach(id=>{const x=S.tasks.find(t=>t.id===id);if(x&&!x.done){x.done=true;x.doneAt=TODAY();x.doneTs=Date.now();x.pinned=false}});
+    save();render()}catch(e){}
+}
+window.onNativeResume=()=>{pullNativeDone();syncPins()};
 function syncReminders(){
   try{if(!window.Android||!Android.syncReminders)return;const now=Date.now();
     const list=S.tasks.filter(x=>!x.done).map(x=>({id:x.id,when:remWhen(x),title:x.title,body:x.note?x.note.split('\n')[0]:'Пора: '+x.time})).filter(r=>r.when>now);
@@ -619,6 +644,7 @@ function dueLabel(x){
 let shown=new Set();
 const ICO={
   cal:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  pin:'<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 15v6"/></svg>',
   bell:'<svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
   flag:'<svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>',
   list:'<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>',
@@ -657,6 +683,7 @@ function cardHTML(x,i,anim){
   const ln=(LISTS.find(l=>l.id===x.list)||LISTS[1]).name;
   let meta=S.list==='all'?`<span class="tag"><i></i>${ln}</span>`:'';
   if(dl)meta+=`<span class="tag ${dl.cls}">${!x.done&&remWhen(x)>Date.now()?ICO.bell:ICO.cal}${dl.txt}</span>`;
+  if(x.pinned&&!x.done)meta+=`<span class="tag">${ICO.pin}Закреплено</span>`;
   if(x.prio)meta+=`<span class="tag prio ${x.prio===2?'hi':''}">${ICO.flag}${x.prio===2?'Важно':'Средне'}</span>`;
   if(x.subs.length)meta+=`<span class="tag">${ICO.list}${ds}/${x.subs.length}</span><span class="bar"><i style="width:${ds/x.subs.length*100}%"></i></span>`;
   return `<div class="item ${anim?'enter':''}" data-id="${x.id}" style="--i:${i};--c:${c}">
@@ -797,7 +824,7 @@ const WHEN=[{k:'today',n:'Сегодня',d:()=>TODAY()},{k:'tom',n:'Завтр�
 function openSheet(id){
   editId=id||null;
   const x=id?S.tasks.find(t=>t.id===id):null;
-  F=x?JSON.parse(JSON.stringify(x)):{title:'',note:'',list:S.list!=='all'?S.list:'me',due:S.tab==='soon'?addDays(1):S.tab==='all'?'':TODAY(),time:'',prio:0,subs:[]};
+  F=x?JSON.parse(JSON.stringify(x)):{title:'',note:'',list:S.list!=='all'?S.list:'me',due:S.tab==='soon'?addDays(1):S.tab==='all'?'':TODAY(),time:'',prio:0,subs:[],pinned:false};
   $('#shtitle').textContent=x?'Изменить':'Новая задача';
   $('#f-title').value=F.title;$('#f-note').value=F.note;$('#f-time').value=F.time;
   $('#del').style.display=x?'block':'none';
@@ -825,6 +852,7 @@ function sheetUI(){
   $('#f-list').innerHTML=LISTS.map(l=>`<button class="opt ${F.list===l.id?'on':''}" data-l="${l.id}" style="--c:${l.c}"><i></i>${l.name}</button>`).join('');
   const P=[{v:0,n:'Обычный'},{v:1,n:'Средне'},{v:2,n:'Важно'}];
   $('#f-prio').innerHTML=P.map(p=>`<button class="opt ${F.prio===p.v?'on':''}" data-p="${p.v}">${p.v?'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 21V4h11l-2 4 2 4H5"/></svg>':''}${p.n}</button>`).join('');
+  $('#f-pin').classList.toggle('on',!!F.pinned);
   subsUI();
   $('#save').disabled=!$('#f-title').value.trim();
 }
@@ -837,6 +865,7 @@ $('#f-when').addEventListener('change',e=>{if(e.target.id==='f-date'){F.due=e.ta
 $('#f-time').addEventListener('change',e=>{F.time=e.target.value;if(F.time&&!F.due)F.due=TODAY();sheetUI()});
 $('#f-list').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;F.list=b.dataset.l;buzz(5);sheetUI()});
 $('#f-prio').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;F.prio=+b.dataset.p;buzz(5);sheetUI()});
+$('#f-pin').onclick=()=>{F.pinned=!F.pinned;buzz(F.pinned?[8,30,8]:6);$('#f-pin').classList.toggle('on',F.pinned)};
 $('#addsub').onclick=()=>{F.subs.push({t:'',d:false});subsUI(true)};
 $('#f-subs').addEventListener('click',e=>{const r=e.target.closest('.sub');if(!r)return;const i=+r.dataset.i;
   if(e.target.closest('.sc')){F.subs[i].d=!F.subs[i].d;buzz(6);e.target.closest('.sc').classList.toggle('on')}
@@ -875,7 +904,7 @@ let lastDay=TODAY();setInterval(()=>{if(TODAY()!==lastDay){lastDay=TODAY();rende
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 window.addEventListener('resize',segUI);
 
-load();applyTheme();chips();header();segUI();syncReminders();
+load();applyTheme();chips();header();segUI();pullNativeDone();syncReminders();syncPins();
 (async()=>{
   try{await document.fonts.ready}catch(e){}
   segUI();

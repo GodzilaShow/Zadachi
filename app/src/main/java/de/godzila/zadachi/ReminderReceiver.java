@@ -15,6 +15,11 @@ public class ReminderReceiver extends BroadcastReceiver {
         String action = intent.getAction();
         if (Intent.ACTION_BOOT_COMPLETED.equals(action) || "android.intent.action.MY_PACKAGE_REPLACED".equals(action)) {
             Reminders.restore(c);
+            Pins.restore(c);
+            return;
+        }
+        if (action != null && action.startsWith(Pins.ACTION_DONE)) {
+            Pins.markDone(c, intent.getStringExtra("id"));
             return;
         }
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);

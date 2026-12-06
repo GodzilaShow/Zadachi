@@ -64,9 +64,28 @@ public class MainActivity extends Activity {
             }
         }
         @JavascriptInterface
+        public void syncPins(final String json) {
+            Pins.sync(getApplicationContext(), json);
+            if (!askedNotif && json.length() > 2 && Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                askedNotif = true;
+                runOnUiThread(() -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1));
+            }
+        }
+        @JavascriptInterface
+        public String takeDone() {
+            return Pins.takeDone(getApplicationContext());
+        }
+        @JavascriptInterface
         public void setDark(final boolean dark) {
             setTheme(dark ? "#0F0F0E" : "#F3F1EC", dark);
         }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (web != null) web.evaluateJavascript("window.onNativeResume && window.onNativeResume()", null);
     }
 
     @Override
